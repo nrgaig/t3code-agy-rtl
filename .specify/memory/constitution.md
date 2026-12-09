@@ -1,50 +1,115 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+# frosty-agy-rtl Constitution
+
+frosty-agy-rtl is an internal VS Code extension. It is an unofficial fork based
+on the T3 Code source code (MIT) from `pingdotgg/t3code`, and is not affiliated with, endorsed by,
+or maintained by T3 Tools, Inc. It is Antigravity-first and built for restricted-egress enterprise
+machines.
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Minimal Upstream Diff (NON-NEGOTIABLE)
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+- New code MUST live in fork-only paths (`apps/vscode`, `packages/fork-*`, `docs/fork`, `specs`).
+- Behaviour changes MUST use, in order of preference: settings or managed policy, then environment
+  variables, and only then code patches.
+- Every patch to an upstream file MUST be env-gated, small, and listed in the patch register in
+  `docs/fork/vscode-extension-export-guide.md` §13.
+- Built-in drivers MUST NOT be reordered, contract defaults MUST NOT be changed, and provider
+  packages MUST NOT be deleted.
+- `AGENTS.md` and `CLAUDE.md` MUST stay identical to upstream. Fork rules go in a fork overlay.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+Rationale: the fork has to keep merging from upstream.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### II. Default-Deny Egress
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+- In a default build and configuration, the only network destinations allowed are the
+  organization's GCP project endpoints over private connectivity, and loopback.
+- Telemetry, update and release checks, model manifests, provider registries, CLI installers,
+  favicon fetches and other public endpoints MUST be off by default.
+- Every new outbound call MUST have a documented justification, a setting to turn it off, and an
+  egress test.
+- The extension MUST NOT download or update `agy` or any other binary at runtime.
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+Rationale: target machines have no public internet.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+### III. Antigravity on Enterprise GCP
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+- Antigravity MUST be the default provider and the default text-generation provider.
+- Other providers MUST stay in the code and MUST be disabled by default.
+- Authentication MUST use the `agent-platform` (Vertex AI) method with ADC or workload identity.
+- Service-account key files, API keys and personal Google OAuth MUST NOT be used or offered as
+  defaults.
+- The GCP project and region MUST come from managed policy or settings. The fork MUST NOT hardcode
+  either one. TODO(GCP_REGION): confirm the region and any data-residency rule.
+- `agy` MUST be resolved from `PATH` or a configured `binaryPath`, as installed by IT.
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+Rationale: model access goes through the organization's GCP setup and identity.
+
+### IV. Self-Contained VS Code Extension
+
+- The extension MUST start its own bundled T3 server as a child process and show the UI in a
+  webview.
+- It MUST work with no other T3 install, MUST use an isolated state directory, and MUST NOT read or
+  write `~/.t3`.
+- The shipping target is one linux-x64 `.vsix`, including Remote-SSH and dev containers.
+- Distribution MUST be internal sideload only.
+- The product MUST use its own icons and assets, MUST NOT use T3 logos or wordmarks, and MUST
+  prominently state that it is an unofficial fork (see `TRADEMARK.md`).
+
+Rationale: users install one file on a machine that cannot fetch anything else.
+
+### V. Secure Embedding
+
+- Bearer tokens MUST stay in memory and MUST be passed only to the pinned webview origin.
+- Any relaxation of framing rules (`frame-ancestors`) MUST be env-gated and limited to embedded
+  mode.
+- The host bridge MUST open only `http(s)` URLs externally, and MUST open only folders that the user
+  picks.
+
+Rationale: the app can approve agents and start threads, so embedding widens what an attacker could
+reach.
+
+### VI. Performance
+
+- The `AGENTS.md` performance rules apply: no unnecessary websocket payloads, no continuously
+  repainting animations, and lists that stay cheap to render.
+- Extension activation MUST NOT block the VS Code extension host.
+
+Rationale: performance is a core upstream promise.
+
+### VII. Testing
+
+- The upstream keep bar in `docs/internals/15_testing.md` applies.
+- Every feature that touches startup, providers or networking MUST add or extend an egress test
+  proving that no destination outside the allowlist is contacted.
+- The extension MUST have an activation test that uses a VS Code test binary cached for offline use.
+- Contributors MUST use `vp test run <files>` and `vp run check:changed`, and MUST NOT run repo-wide
+  checks unless asked.
+
+Rationale: the air-gap promise is only real if it is tested.
+
+## Additional Constraints
+
+- Spec-kit artifacts (`specs/`, `.specify/`) and fork docs (`docs/fork/`) MUST be committed on
+  `specs1` or its feature branches, never on `main`. This overrides the `AGENTS.md` rule against
+  committing plans.
+- `main` MUST mirror upstream. `specs1` is the fork's working branch.
+- Right-to-left and Hebrew UI support is a user story with its own feature spec, not a principle.
+
+## Development Workflow and Quality Gates
+
+- Features follow specify, plan, tasks and implement, one spec directory per feature.
+- Feature branches start from `specs1` and merge back into it. Upstream changes flow from
+  `upstream/main` to `main`, then into `specs1`.
+- `/speckit-plan` and `/speckit-analyze` MUST check each feature against these principles.
+- `AGENTS.md` applies to all work except where this constitution explicitly overrides it.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+- The repository owner approves amendments.
+- Versioning is semantic: MAJOR for a removed or redefined principle, MINOR for a new principle or
+  materially expanded guidance, PATCH for wording.
+- A plan or analysis finding that violates a principle blocks implementation until the work is
+  changed or the constitution is amended.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.0.0 | **Ratified**: 2026-12-10 | **Last Amended**: 2026-12-10
