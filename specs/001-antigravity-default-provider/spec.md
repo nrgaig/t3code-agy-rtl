@@ -31,10 +31,8 @@ and confirm Antigravity answers and no provider choice was required.
    title or a commit message, **Then** it uses Antigravity.
 3. **Given** a fresh install, **When** the developer looks at the provider list, **Then** Antigravity
    is enabled and every other provider is disabled.
-4. **Given** no administrator rule allows another provider, **When** the developer tries to enable
-   one, **Then** it stays disabled and the product says an administrator controls this.
-5. **Given** an administrator rule allows another provider, **When** the developer enables it,
-   **Then** it works alongside Antigravity, and Antigravity stays the default.
+4. **Given** a fresh install, **When** the developer enables another provider in settings, **Then** it
+   works alongside Antigravity, and Antigravity stays the default.
 
 ---
 
@@ -52,11 +50,11 @@ confirm the message names that prerequisite.
 **Acceptance Scenarios**:
 
 1. **Given** Antigravity is not installed, **When** the developer opens the product, **Then** they are
-   told it is missing and to ask IT, and no install or download is offered.
-2. **Given** no Google Cloud project or region is configured, **When** the developer opens the
-   product, **Then** they are told which of the two is missing and where it is set.
-3. **Given** the machine has no usable organization identity, **When** the developer sends a message,
-   **Then** they are told sign-in failed, and no personal-account or API-key sign-in is offered as a
+   told it is missing and to ask IT, and nothing is downloaded unless the developer starts it.
+2. **Given** Antigravity reports that its Google Cloud project or region is not configured, **When**
+   the developer sends a message, **Then** the product shows the reason Antigravity gave.
+3. **Given** Antigravity reports that it is not signed in, **When** the developer sends a message,
+   **Then** the product shows that, and does not offer a personal-account or API-key sign-in as a
    fallback.
 
 ---
@@ -82,15 +80,13 @@ trust.
 
 - Antigravity is installed but older than the product supports: the developer is told the version
   found and the minimum needed, and nothing is updated automatically.
-- An administrator has set the project or region centrally: the central value applies and the
-  developer cannot silently override a locked one.
-- The machine has API keys or personal Google sign-in left over from other tools: the product does
-  not pick them up.
+- The project, region and sign-in are set in Antigravity's own configuration or the machine's
+  environment: the product uses them as they are and does not override them.
+- The machine has API keys or personal Google sign-in left over from other tools: the product passes
+  the machine's environment to Antigravity untouched, and Antigravity decides which to use.
 - Antigravity is unavailable and another provider happens to be installed: the product does not
   switch to it on its own.
 - The first start is interrupted: the next start still ends with the same defaults.
-- An administrator withdraws permission for a provider that is in use: it stops being available, and
-  its saved settings are kept.
 
 ## Requirements *(mandatory)*
 
@@ -99,20 +95,20 @@ trust.
 - **FR-001**: On a fresh install, Antigravity MUST be enabled and selected for new conversations.
 - **FR-002**: On a fresh install, Antigravity MUST be used for text the product generates on its own.
 - **FR-003**: On a fresh install, every other provider MUST be disabled.
-- **FR-004**: Other providers MUST remain part of the product, and MUST be usable only when an
-  administrator has allowed them through central policy. A developer MUST NOT be able to allow them,
-  and with no administrator rule none of them can be enabled.
-- **FR-005**: Antigravity MUST sign in with the organization's Google Cloud identity, using the
-  project and region set by an administrator or in settings.
-- **FR-006**: The product MUST NOT offer key files, API keys or personal Google sign-in as a default.
+- **FR-004**: Other providers MUST remain part of the product, and users MUST be able to enable them
+  in settings as usual.
+- **FR-005**: Antigravity MUST run with its own sign-in and its own configuration. The product MUST
+  NOT manage the Google sign-in, and MUST NOT remove or rewrite the Google-related environment of the
+  machine before it reaches Antigravity.
+- **FR-006**: The product's defaults MUST NOT include key files, API keys or personal Google sign-in.
 - **FR-007**: The product MUST use the Antigravity already installed on the machine, and MUST NOT
-  download or update it.
-- **FR-008**: The first-run experience MUST NOT offer to install any provider.
-- **FR-009**: When a prerequisite is missing, the product MUST name it and say how to get it fixed.
+  download or update it on its own. The existing option to install it stays as it is.
+- **FR-008**: The first-run experience MUST NOT start any download without the developer's action.
+- **FR-009**: When Antigravity is missing or reports a setup problem, the product MUST show the
+  reason and say who can fix it.
 - **FR-010**: The product MUST NOT switch to another provider on its own when Antigravity is
   unavailable.
 - **FR-011**: The new defaults MUST NOT change settings that an existing installation already saved.
-  The administrator-only rule in FR-004 still applies to existing installations.
 
 ## Success Criteria *(mandatory)*
 
@@ -120,10 +116,9 @@ trust.
 
 - **SC-001**: On a machine that meets the prerequisites, a first-time user gets a first answer within
   2 minutes of opening the product, with zero provider setup steps.
-- **SC-002**: In 100% of fresh installs with no administrator rule, Antigravity is the only provider
-  that is enabled or can be enabled.
-- **SC-003**: For each missing prerequisite, the message shown identifies that prerequisite, with no
-  need to read logs.
+- **SC-002**: In 100% of fresh installs, Antigravity is the only enabled provider.
+- **SC-003**: For each setup problem Antigravity reports, the message shown gives Antigravity's
+  reason, with no need to read logs.
 - **SC-004**: A first run makes zero connections outside the machine and the organization's approved
   Google Cloud endpoints.
 - **SC-005**: Upgrading an existing installation changes none of its saved provider settings.
@@ -133,8 +128,9 @@ trust.
 - "Fresh install" means the product starts with no saved settings of its own.
 - IT installs Antigravity and provides the machine's Google Cloud identity before the user's first
   start.
-- The region and any data-residency rule are not yet known. The product takes the region from
-  configuration and assumes none.
+- The supported setup is Application Default Credentials or workload identity. The product does not
+  enforce this, because sign-in belongs to Antigravity.
+- The region and any data-residency rule are not yet known. The product assumes none.
 - The defaults apply to this fork only. Upstream T3 Code behavior is not changed.
 - Out of scope: packaging the VS Code extension, provisioning Antigravity onto machines, turning off
   network traffic unrelated to providers, and right-to-left support. Each has its own feature.

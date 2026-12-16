@@ -24,24 +24,30 @@ Rationale: the fork has to keep merging from upstream.
 
 - In a default build and configuration, the only network destinations allowed are the
   organization's GCP project endpoints over private connectivity, and loopback.
-- Telemetry, update and release checks, model manifests, provider registries, CLI installers,
-  favicon fetches and other public endpoints MUST be off by default.
+- Telemetry, update and release checks, model manifests, provider registries, favicon fetches and
+  other public endpoints MUST be off by default wherever upstream provides a setting for it.
 - Every new outbound call MUST have a documented justification, a setting to turn it off, and an
   egress test.
-- The extension MUST NOT download or update `agy` or any other binary at runtime.
+- The extension MUST NOT download or update `agy` or any other binary on its own. Upstream's
+  install option stays as it is and runs only when the user starts it.
 
 Rationale: target machines have no public internet.
 
 ### III. Antigravity on Enterprise GCP
 
 - Antigravity MUST be the default provider and the default text-generation provider.
-- Other providers MUST stay in the code and MUST be disabled by default.
-- Authentication MUST use the `agent-platform` (Vertex AI) method with ADC or workload identity.
-- Service-account key files, API keys and personal Google OAuth MUST NOT be used or offered as
-  defaults.
-- The GCP project and region MUST come from managed policy or settings. The fork MUST NOT hardcode
-  either one. TODO(GCP_REGION): confirm the region and any data-residency rule.
-- `agy` MUST be resolved from `PATH` or a configured `binaryPath`, as installed by IT.
+- Other providers MUST stay in the code and MUST be disabled by default. Users MAY enable them in
+  settings as upstream allows.
+- Antigravity MUST run as plain `agy acp`, with agy's own configuration and storage. The fork MUST
+  NOT manage the Google sign-in, and MUST NOT remove or rewrite the Google-related environment that
+  the machine provides to `agy`.
+- The fork's defaults MUST NOT seed service-account key files, API keys or personal Google sign-in.
+  The supported setup is ADC or workload identity.
+- The GCP project and region come from agy's own configuration or the machine's environment. The
+  fork MUST NOT hardcode either one. TODO(GCP_REGION): confirm the region and any data-residency
+  rule.
+- `agy` is expected to be installed by IT and MUST be resolved from `PATH` or a configured
+  `binaryPath`.
 
 Rationale: model access goes through the organization's GCP setup and identity.
 
@@ -112,4 +118,4 @@ Rationale: the air-gap promise is only real if it is tested.
 - A plan or analysis finding that violates a principle blocks implementation until the work is
   changed or the constitution is amended.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-10 | **Last Amended**: 2026-12-10
+**Version**: 2.0.0 | **Ratified**: 2026-12-10 | **Last Amended**: 2026-12-16

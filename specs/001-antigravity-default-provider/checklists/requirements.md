@@ -31,6 +31,7 @@
 
 ## Notes
 
-- Resolved 2026-12-10: only an administrator may enable other providers (FR-004).
+- 2026-12-16: dropped the administrator-only rule for other providers (FR-004). Antigravity keeps
+  its own sign-in and the machine's environment (FR-005). The install option stays (FR-007).
 - Antigravity and Google Cloud are named because they are the product requirement, not a design
   choice.
