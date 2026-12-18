@@ -1,0 +1,24 @@
+{
+  "name": "frosty-agy-rtl",
+  "displayName": "frosty-agy-rtl",
+  "description": "Antigravity-first coding agent panel. An unofficial fork of T3 Code, not affiliated with or endorsed by T3 Tools, Inc.",
+  "publisher": "internal",
+  "version": "0.0.0",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.125.0"
+  },
+  "icon": "media/icon.png",
+  "categories": ["AI"],
+  "extensionKind": ["workspace"],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "frosty-agy-rtl.open",
+        "title": "Open",
+        "category": "frosty-agy-rtl"
+      }
+    ]
+  }
+}

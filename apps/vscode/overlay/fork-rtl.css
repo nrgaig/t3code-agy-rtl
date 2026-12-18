@@ -1,0 +1,17 @@
+/* Content direction for surfaces upstream leaves without `dir` (research R10). The app sets
+   `dir` on <html> itself, so only a `dir` below the root counts as upstream's choice. */
+input:not([dir]:not(:root), :not(:root)[dir] *, [type="password"], .font-mono),
+textarea:not([dir]:not(:root), :not(:root)[dir] *, .font-mono),
+:is(.truncate, .text-ellipsis, [class*="line-clamp-"], .whitespace-pre-wrap):not(
+  [dir]:not(:root),
+  :not(:root)[dir] *,
+  code,
+  code *,
+  pre,
+  pre *,
+  .font-mono,
+  .font-mono *,
+  [class*="[direction:rtl]"]
+) {
+  unicode-bidi: plaintext;
+}
