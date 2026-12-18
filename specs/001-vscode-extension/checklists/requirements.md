@@ -1,7 +1,7 @@
-# Specification Quality Checklist: Antigravity as the Default Provider
+# Specification Quality Checklist: T3 Code as an Antigravity-first VS Code extension
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-12-10
+**Created**: 2026-12-17
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -31,7 +31,5 @@
 
 ## Notes
 
-- 2026-12-16: dropped the administrator-only rule for other providers (FR-004). Antigravity keeps
-  its own sign-in and the machine's environment (FR-005). The install option stays (FR-007).
-- Antigravity and Google Cloud are named because they are the product requirement, not a design
-  choice.
+- VS Code, `agy`, ACP and `~/.t3` are named because they are the requirement, not a design choice.
+- SC-007 counts files because "few upstream changes" is a user requirement.

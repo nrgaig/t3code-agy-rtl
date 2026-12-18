@@ -2,8 +2,7 @@
 
 frosty-agy-rtl is an internal VS Code extension. It is an unofficial fork based
 on the T3 Code source code (MIT) from `pingdotgg/t3code`, and is not affiliated with, endorsed by,
-or maintained by T3 Tools, Inc. It is Antigravity-first and built for restricted-egress enterprise
-machines.
+or maintained by T3 Tools, Inc. It is Antigravity-first and built for air-gapped and on-premise machines.
 
 ## Core Principles
 
@@ -22,39 +21,36 @@ Rationale: the fork has to keep merging from upstream.
 
 ### II. Default-Deny Egress
 
-- In a default build and configuration, the only network destinations allowed are the
-  organization's GCP project endpoints over private connectivity, and loopback.
+- In a default build and configuration, the only network destinations allowed are loopback and
+  whatever the user's own `agy` setup connects to.
 - Telemetry, update and release checks, model manifests, provider registries, favicon fetches and
-  other public endpoints MUST be off by default wherever upstream provides a setting for it.
+  other public endpoints MUST be off by default.
 - Every new outbound call MUST have a documented justification, a setting to turn it off, and an
   egress test.
-- The extension MUST NOT download or update `agy` or any other binary on its own. Upstream's
-  install option stays as it is and runs only when the user starts it.
+- The extension MUST NOT download or update `agy` or any other binary on its own.
 
 Rationale: target machines have no public internet.
 
-### III. Antigravity on Enterprise GCP
+### III. Antigravity Over ACP
 
 - Antigravity MUST be the default provider and the default text-generation provider.
-- Other providers MUST stay in the code and MUST be disabled by default. Users MAY enable them in
-  settings as upstream allows.
-- Antigravity MUST run as plain `agy acp`, with agy's own configuration and storage. The fork MUST
-  NOT manage the Google sign-in, and MUST NOT remove or rewrite the Google-related environment that
-  the machine provides to `agy`.
-- The fork's defaults MUST NOT seed service-account key files, API keys or personal Google sign-in.
-  The supported setup is ADC or workload identity.
-- The GCP project and region come from agy's own configuration or the machine's environment. The
-  fork MUST NOT hardcode either one. TODO(GCP_REGION): confirm the region and any data-residency
-  rule.
-- `agy` is expected to be installed by IT and MUST be resolved from `PATH` or a configured
-  `binaryPath`.
+- Other providers MUST stay in the code and MUST be disabled by default. Users MAY enable them.
+- Antigravity MUST run as upstream's local ACP command `agy acp`. Its sessions, instructions, MCP
+  servers, authentication and sign-in controls behave as upstream ships them.
+- `agy` MUST get the environment the VS Code extension host had. Variables that the extension or the
+  server adds or rewrites for itself MUST NOT reach it.
+- The fork MUST NOT add its own prompts, tools, MCP servers, profile folders or configuration files.
+- `agy` is installed outside the extension and MUST be resolved from `PATH` or a configured path.
 
-Rationale: model access goes through the organization's GCP setup and identity.
+Rationale: upstream's local ACP command gives the most features. The fork adds nothing of its own.
 
 ### IV. Self-Contained VS Code Extension
 
 - The extension MUST start its own bundled T3 server as a child process and show the UI in a
   webview.
+- The `.vsix` MUST need nothing else installed except `agy`: no system Node.js, no package manager,
+  and no download at install or first run.
+- Releases MUST be built on an upstream stable release tag, not on `main` or a nightly.
 - It MUST work with no other T3 install, MUST use an isolated state directory, and MUST NOT read or
   write `~/.t3`.
 - The shipping target is one linux-x64 `.vsix`, including Remote-SSH and dev containers.
@@ -99,15 +95,17 @@ Rationale: the air-gap promise is only real if it is tested.
 - Spec-kit artifacts (`specs/`, `.specify/`) and fork docs (`docs/fork/`) MUST be committed on
   `specs1` or its feature branches, never on `main`. This overrides the `AGENTS.md` rule against
   committing plans.
-- `main` MUST mirror upstream. `specs1` is the fork's working branch.
+- `main` MUST mirror upstream. `specs1` is the fork's working branch, rebased onto the latest
+  upstream stable release tag. The fork rebases and MUST NOT merge.
 - Right-to-left and Hebrew UI support is a user story with its own feature spec, not a principle.
 
 ## Development Workflow and Quality Gates
 
 - Features follow specify, plan, tasks and implement, one spec directory per feature.
-- Feature branches start from `specs1` and merge back into it. Upstream changes flow from
-  `upstream/main` to `main`, then into `specs1`.
+- Feature branches start from `specs1` and merge back into it. Upstream stable releases are
+  taken by rebasing `specs1` onto the new tag.
 - `/speckit-plan` and `/speckit-analyze` MUST check each feature against these principles.
+- Research, planning and implementation are carried out by subagents.
 - `AGENTS.md` applies to all work except where this constitution explicitly overrides it.
 
 ## Governance
@@ -118,4 +116,4 @@ Rationale: the air-gap promise is only real if it is tested.
 - A plan or analysis finding that violates a principle blocks implementation until the work is
   changed or the constitution is amended.
 
-**Version**: 2.0.0 | **Ratified**: 2026-12-10 | **Last Amended**: 2026-12-16
+**Version**: 4.0.0 | **Ratified**: 2026-12-10 | **Last Amended**: 2026-12-18

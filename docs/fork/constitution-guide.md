@@ -1,5 +1,9 @@
 # Writing the fork's constitution
 
+> **Superseded (2026-12-17).** This file describes an earlier design (cloud sign-in managed by the
+> product, older base commit). The current rules are in `.specify/memory/constitution.md` and
+> `specs/`. Do not implement from this file.
+
 This is how to create `.specify/memory/constitution.md` for this fork with spec-kit. It builds on
 [speckit-integration-guide.md](speckit-integration-guide.md) (section 3). That section's open questions
 are now answered below.
@@ -14,21 +18,21 @@ specs, not in the constitution.
 
 ## 2. Decisions already made
 
-| Topic | Decision |
-| --- | --- |
-| Product | A VS Code extension made from T3 Code, with a neutral internal name and "based on T3 Code (MIT)" attribution. No T3 name or logos (TRADEMARK.md). |
-| Runtime | The extension starts a bundled T3 server as a child process and shows the T3 web UI in a webview panel. |
-| Platform | linux-x64 only: one platform-specific `.vsix`. Remote-SSH and dev containers are in scope. |
-| Distribution | Internal sideload only. No Marketplace or Open VSX. |
-| Default provider | Antigravity (`agy` over ACP). Other providers stay in the code but are disabled by default. |
-| Network model | Restricted egress. No public internet; the only allowed route is to the organization's GCP project over private connectivity (VPC-SC, Private Service Connect, private.googleapis.com, or a proxy). |
-| Model access | The Antigravity CLI with enterprise GCP, and a Vertex AI private endpoint. |
-| `agy` install | Pre-installed by IT. The extension never downloads or updates it. |
-| Auth | ADC or workload identity. No key files, API keys, or personal Google sign-in. Project and region come from policy or settings. |
-| Telemetry | All upstream telemetry is off. |
-| Testing | The upstream keep bar ([15_testing.md](../internals/15_testing.md)), plus required egress tests and a VS Code activation test. |
-| Spec artifacts | Committed on the branch `specs1`, never on `main`. See §4. |
-| RTL / Hebrew UI | A user story (its own feature spec), not a constitution principle. |
+| Topic            | Decision                                                                                                                                                                                            |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Product          | A VS Code extension made from T3 Code, with a neutral internal name and "based on T3 Code (MIT)" attribution. No T3 name or logos (TRADEMARK.md).                                                   |
+| Runtime          | The extension starts a bundled T3 server as a child process and shows the T3 web UI in a webview panel.                                                                                             |
+| Platform         | linux-x64 only: one platform-specific `.vsix`. Remote-SSH and dev containers are in scope.                                                                                                          |
+| Distribution     | Internal sideload only. No Marketplace or Open VSX.                                                                                                                                                 |
+| Default provider | Antigravity (`agy` over ACP). Other providers stay in the code but are disabled by default.                                                                                                         |
+| Network model    | Restricted egress. No public internet; the only allowed route is to the organization's GCP project over private connectivity (VPC-SC, Private Service Connect, private.googleapis.com, or a proxy). |
+| Model access     | The Antigravity CLI with enterprise GCP, and a Vertex AI private endpoint.                                                                                                                          |
+| `agy` install    | Pre-installed by IT. The extension never downloads or updates it.                                                                                                                                   |
+| Auth             | ADC or workload identity. No key files, API keys, or personal Google sign-in. Project and region come from policy or settings.                                                                      |
+| Telemetry        | All upstream telemetry is off.                                                                                                                                                                      |
+| Testing          | The upstream keep bar ([15_testing.md](../internals/15_testing.md)), plus required egress tests and a VS Code activation test.                                                                      |
+| Spec artifacts   | Committed on the branch `specs1`, never on `main`. See §4.                                                                                                                                          |
+| RTL / Hebrew UI  | A user story (its own feature spec), not a constitution principle.                                                                                                                                  |
 
 ## 3. Steps
 

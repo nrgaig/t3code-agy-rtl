@@ -1,5 +1,9 @@
 # T3 Code → VS Code extension, Antigravity-first, air-gapped: investigation report
 
+> **Superseded (2026-12-17).** This file describes an earlier design (cloud sign-in managed by the
+> product, older base commit). The current rules are in `.specify/memory/constitution.md` and
+> `specs/`. Do not implement from this file.
+
 Repo: `/workspaces/t3code-agy-rtl` (origin `github.com/nrgaig/t3code-agy-rtl`, HEAD `3afb99af90`, server/web version `0.1.15`).
 Scope: read-only investigation. Nothing was installed or built, no server was run, and `~/.t3` was not touched. `node_modules` is **not** installed in this checkout, so I could not inspect native package internals such as node-pty prebuilds.
 
@@ -40,6 +44,7 @@ Legend: **[V]** = verified by reading the code or docs at the cited `file:line`.
 ### A1. How the server starts
 
 **Entrypoints** **[V]**
+
 - `apps/server/package.json`: package name `t3`, `"bin": {"t3": "./dist/bin.mjs"}`, `"start": "node dist/bin.mjs"`, `engines.node: "^22.16 || ^23.11 || >=24.10"`. The repo root `package.json` pins `engines.node: 26.14.0` for development and builds.
 - `apps/server/src/bin.ts`: launcher. It sets `/proc/self/comm=t3` on Linux. When running as a Node SEA (single executable application), it loads the CLI from embedded assets (`loadCliMain`).
 - `apps/server/src/binMain.ts`, `runCliCommand()`:
@@ -53,20 +58,20 @@ Legend: **[V]** = verified by reading the code or docs at the cited `file:line`.
 
 **Flags and env vars** (`apps/server/src/cli/config.ts:34-178`) **[V]**
 
-| Flag | Env | Notes |
-|---|---|---|
-| `--mode web\|desktop` | `T3CODE_MODE` | Default `web`. `desktop` means: no browser, host `127.0.0.1`, fixed port 3773 unless given, auth policy `desktop-managed-local` (only the `desktop-bootstrap` credential is accepted). See `apps/server/src/auth/EnvironmentAuthPolicy.ts:22-43`. |
-| `--port` | `T3CODE_PORT` | Default `ServerConfig.DEFAULT_PORT = 3773` (`apps/server/src/config.ts:30`). Web mode auto-selects a free port starting at 3773; desktop mode uses 3773 as is. |
-| `--host` | `T3CODE_HOST` | `localhost` is normalised to `127.0.0.1`. |
-| `--base-dir` | `T3CODE_HOME` | Data directory. Default `~/.t3` (`apps/server/src/os-jank.ts:302-308`). |
-| `--no-browser` | `T3CODE_NO_BROWSER` | |
-| `--bootstrap-fd N` | `T3CODE_BOOTSTRAP_FD` | Reads a one-line JSON `DesktopBackendBootstrap` from fd N (`apps/server/src/bootstrap.ts:74`). |
-| `--auto-bootstrap-project-from-cwd` | `T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD` | |
-| `--lan` | `T3CODE_LAN` | |
-| `--tailscale-serve`, `--tailscale-serve-port` | `T3CODE_TAILSCALE_SERVE*` | |
-| `--dev-url` | `VITE_DEV_SERVER_URL` | Development only. |
-| — | `T3CODE_LOG_LEVEL`, `T3CODE_TRACE_*`, `T3CODE_OTLP_*`, `OTEL_*` | Logging, tracing and OpenTelemetry export. |
-| — | `T3CODE_DEV_AUTH_TOKEN` | Development only. |
+| Flag                                          | Env                                                             | Notes                                                                                                                                                                                                                                             |
+| --------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--mode web\|desktop`                         | `T3CODE_MODE`                                                   | Default `web`. `desktop` means: no browser, host `127.0.0.1`, fixed port 3773 unless given, auth policy `desktop-managed-local` (only the `desktop-bootstrap` credential is accepted). See `apps/server/src/auth/EnvironmentAuthPolicy.ts:22-43`. |
+| `--port`                                      | `T3CODE_PORT`                                                   | Default `ServerConfig.DEFAULT_PORT = 3773` (`apps/server/src/config.ts:30`). Web mode auto-selects a free port starting at 3773; desktop mode uses 3773 as is.                                                                                    |
+| `--host`                                      | `T3CODE_HOST`                                                   | `localhost` is normalised to `127.0.0.1`.                                                                                                                                                                                                         |
+| `--base-dir`                                  | `T3CODE_HOME`                                                   | Data directory. Default `~/.t3` (`apps/server/src/os-jank.ts:302-308`).                                                                                                                                                                           |
+| `--no-browser`                                | `T3CODE_NO_BROWSER`                                             |                                                                                                                                                                                                                                                   |
+| `--bootstrap-fd N`                            | `T3CODE_BOOTSTRAP_FD`                                           | Reads a one-line JSON `DesktopBackendBootstrap` from fd N (`apps/server/src/bootstrap.ts:74`).                                                                                                                                                    |
+| `--auto-bootstrap-project-from-cwd`           | `T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD`                        |                                                                                                                                                                                                                                                   |
+| `--lan`                                       | `T3CODE_LAN`                                                    |                                                                                                                                                                                                                                                   |
+| `--tailscale-serve`, `--tailscale-serve-port` | `T3CODE_TAILSCALE_SERVE*`                                       |                                                                                                                                                                                                                                                   |
+| `--dev-url`                                   | `VITE_DEV_SERVER_URL`                                           | Development only.                                                                                                                                                                                                                                 |
+| —                                             | `T3CODE_LOG_LEVEL`, `T3CODE_TRACE_*`, `T3CODE_OTLP_*`, `OTEL_*` | Logging, tracing and OpenTelemetry export.                                                                                                                                                                                                        |
+| —                                             | `T3CODE_DEV_AUTH_TOKEN`                                         | Development only.                                                                                                                                                                                                                                 |
 
 **Bootstrap envelope** (`packages/contracts/src/desktopBootstrap.ts:10-36`) **[V]**
 
@@ -82,6 +87,7 @@ Legend: **[V]** = verified by reading the code or docs at the cited `file:line`.
 - If `shellEnvironmentPrepared` is omitted, the server hydrates `PATH` from the login shell. That is useful because VS Code's extension host `PATH` can be minimal.
 
 **State layout** (`deriveServerPaths`, `apps/server/src/config.ts:147-183`) **[V]**
+
 - `stateDir = <baseDir>/userdata`, or `<baseDir>/dev` when a dev URL is set and the base dir isn't explicit.
 - Inside `stateDir`:
   - `statev2.sqlite`: SQLite database, using the built-in `node:sqlite` (see `apps/server/src/persistence/Sqlite.ts`).
@@ -92,6 +98,7 @@ Legend: **[V]** = verified by reading the code or docs at the cited `file:line`.
 - **Single owner per base dir.** A second server on the same base dir is refused with exit code 78. `apps/server/src/serverRuntimeState.ts:12-35` (`server-runtime.json`: pid, port, origin, ownerId, …) lets a client discover a running server. Implication for VS Code: multiple windows must **share one server**, or each window must use its own base dir (section A5).
 
 **Auth and pairing** **[V]**
+
 - HTTP routes (`packages/contracts/src/environmentHttp.ts:621-760`):
   - `GET /.well-known/t3/environment` (descriptor; good readiness probe)
   - `GET /api/auth/session`
@@ -123,6 +130,7 @@ Legend: **[V]** = verified by reading the code or docs at the cited `file:line`.
 ### A2. How the web client is built and served
 
 **Build** **[V]**
+
 - `apps/web`: `vp build` (Vite+) → `apps/web/dist` (`apps/web/vite.config.ts:537 outDir: "dist"`).
 - `apps/server` `build` task = `node scripts/cli.ts build` (depends on `@t3tools/web#build`):
   - Runs `vp pack` (tsdown) → `apps/server/dist/bin.mjs` (+ chunks, `claude-history-worker`).
@@ -134,11 +142,13 @@ Legend: **[V]** = verified by reading the code or docs at the cited `file:line`.
 - Fonts are bundled from npm (`@fontsource-variable/inter`, `@betteroffice/fonts*`). `index.html` has no external `<link>`/`<script>`, only local `/favicon.ico` and `/manifest.webmanifest` plus **inline `<script>` blocks** for the theme splash (`apps/web/index.html:13, 686, 704`). No Sentry or PostHog SDK is present in any client. **[V]**
 
 **Serving** **[V]**
+
 - `resolveStaticDir()` (`apps/server/src/config.ts:285-305`) looks for `<dist>/client/index.html` next to the bundle, then `../../web/dist` in the monorepo.
 - `handleStaticAndDevRequest` (`apps/server/src/http.ts:890-1000+`) serves the SPA with an index.html fallback.
 - **Every HTML response gets `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`** (`http.ts:884-888`, applied at around line 975). The source comment reads: "The app can approve agents and start threads in one click, so no other site may frame it."
 
 **How the client finds and authenticates to the server** (`apps/web/src/environments/primary/target.ts`, `auth.ts`, `httpLayer.ts`, `desktopAuth.ts`; `apps/web/src/connection/platform.ts`) **[V]**
+
 - Target resolution in `readPrimaryEnvironmentTarget()` (target.ts, end of file), in order:
   1. `window.desktopBridge.getLocalEnvironmentBootstraps()` (desktop).
   2. Build-time `VITE_HTTP_URL` / `VITE_WS_URL`. AGENTS.md forbids these for dev, and they would bake in a port.
@@ -155,6 +165,7 @@ Legend: **[V]** = verified by reading the code or docs at the cited `file:line`.
 ### A3. Desktop (Electron): the closest analogue
 
 **Backend launch** **[V]**
+
 - `apps/desktop/src/backend/DesktopBackendConfiguration.ts:540-590` (primary local backend):
   - `executablePath: process.execPath` (Electron).
   - `args: [--require <compileCache>]? , <appRoot>/apps/server/dist/bin.mjs, --bootstrap-fd, 3`.
@@ -166,34 +177,37 @@ Legend: **[V]** = verified by reading the code or docs at the cited `file:line`.
 - The UI is served from the custom protocol `t3code://app` (`apps/desktop/src/electron/ElectronProtocol.ts:116-218`, `apps/desktop/src/electron/FrontendServer.ts`). The server's CORS and trusted-origin list hard-codes `DESKTOP_RENDERER_ORIGINS = ["t3code://app","t3code-dev://app"]` (`apps/server/src/httpCors.ts:17`).
 
 **Desktop bridge expected by the web app** (`packages/contracts/src/ipc.ts:1126-1290`, `interface DesktopBridge`; exposed in `apps/desktop/src/preload.ts:111` as `window.desktopBridge`) **[V]**
+
 - About 150 members (152 IPC channel constants in `apps/desktop/src/ipc/channels.ts`; 26 method modules in `apps/desktop/src/ipc/methods/`). About 80 non-test web files read `window.desktopBridge`.
 - **Presence alone switches the app into "Electron" mode**: hash routing, platform CSS classes, desktop-only flows. **A partial shim is therefore risky. Do not fake `desktopBridge`.**
 - Without the bridge, the web app falls back gracefully (`apps/web/src/localApi.ts:17-93`):
 
-| Bridge capability | Desktop method | Plain web fallback | VS Code equivalent to wire (via postMessage, see A5) |
-|---|---|---|---|
-| Folder picker for "add project" | `pickFolder` | returns `null` | `vscode.window.showOpenDialog({canSelectFolders:true})`; or auto-add the workspace folders with `t3 project add <path>` |
-| Open external URL | `openExternal` | `window.open` (unreliable in a nested webview iframe) | `vscode.env.openExternal` |
-| Context menu | `showContextMenu` | DOM fallback | keep the DOM fallback |
-| Client settings persistence | `get/setClientSettings` | `localStorage` | fine (webview iframe localStorage is per-origin `127.0.0.1:port`) **[I]** |
-| Local env bootstrap / bearer token | `getLocalEnvironmentBootstraps`, `getLocalEnvironmentBearerToken` | page origin + cookie | **needed**: embedded bearer token (A5) |
-| Provider OAuth callback capture | `receiveProviderAuthCallback` | paste-the-code flow | paste flow works; Antigravity `agent-platform` and API-key methods need no browser |
-| Notifications / badge | `setNotificationBadge` | browser Notification API | optional: `vscode.window.showInformationMessage` |
-| Updates | `getUpdateState`, `checkForUpdate`, … | hidden | disable; the extension marketplace or a private VSIX feed owns updates |
-| SSH / WSL / Tailscale / server exposure | many | "only available in the desktop app" errors | not needed (VS Code Remote covers this) |
-| Preview browser `<webview>` | `preview.*` | server-side headless Chrome stream (needs a downloaded chrome-headless-shell, see C) | leave as web fallback, or disable |
-| SnapShot / screen capture, Apple speech, file drag-out | various | unavailable | skip |
-| Open file in editor | server RPC that launches an editor CLI (`packages/contracts/src/editor.ts`: `vscode` → `code`, `antigravity` → `antigravity-ide`/`agy-ide`) | same | works via `code -g`. Better: intercept and call `vscode.window.showTextDocument`, which needs a bridge hook **[I]** |
-| Clipboard, microphone | — | browser APIs | the iframe needs `allow="clipboard-read; clipboard-write; microphone"` **[I]** |
+| Bridge capability                                      | Desktop method                                                                                                                              | Plain web fallback                                                                   | VS Code equivalent to wire (via postMessage, see A5)                                                                    |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Folder picker for "add project"                        | `pickFolder`                                                                                                                                | returns `null`                                                                       | `vscode.window.showOpenDialog({canSelectFolders:true})`; or auto-add the workspace folders with `t3 project add <path>` |
+| Open external URL                                      | `openExternal`                                                                                                                              | `window.open` (unreliable in a nested webview iframe)                                | `vscode.env.openExternal`                                                                                               |
+| Context menu                                           | `showContextMenu`                                                                                                                           | DOM fallback                                                                         | keep the DOM fallback                                                                                                   |
+| Client settings persistence                            | `get/setClientSettings`                                                                                                                     | `localStorage`                                                                       | fine (webview iframe localStorage is per-origin `127.0.0.1:port`) **[I]**                                               |
+| Local env bootstrap / bearer token                     | `getLocalEnvironmentBootstraps`, `getLocalEnvironmentBearerToken`                                                                           | page origin + cookie                                                                 | **needed**: embedded bearer token (A5)                                                                                  |
+| Provider OAuth callback capture                        | `receiveProviderAuthCallback`                                                                                                               | paste-the-code flow                                                                  | paste flow works; Antigravity `agent-platform` and API-key methods need no browser                                      |
+| Notifications / badge                                  | `setNotificationBadge`                                                                                                                      | browser Notification API                                                             | optional: `vscode.window.showInformationMessage`                                                                        |
+| Updates                                                | `getUpdateState`, `checkForUpdate`, …                                                                                                       | hidden                                                                               | disable; the extension marketplace or a private VSIX feed owns updates                                                  |
+| SSH / WSL / Tailscale / server exposure                | many                                                                                                                                        | "only available in the desktop app" errors                                           | not needed (VS Code Remote covers this)                                                                                 |
+| Preview browser `<webview>`                            | `preview.*`                                                                                                                                 | server-side headless Chrome stream (needs a downloaded chrome-headless-shell, see C) | leave as web fallback, or disable                                                                                       |
+| SnapShot / screen capture, Apple speech, file drag-out | various                                                                                                                                     | unavailable                                                                          | skip                                                                                                                    |
+| Open file in editor                                    | server RPC that launches an editor CLI (`packages/contracts/src/editor.ts`: `vscode` → `code`, `antigravity` → `antigravity-ide`/`agy-ide`) | same                                                                                 | works via `code -g`. Better: intercept and call `vscode.window.showTextDocument`, which needs a bridge hook **[I]**     |
+| Clipboard, microphone                                  | —                                                                                                                                           | browser APIs                                                                         | the iframe needs `allow="clipboard-read; clipboard-write; microphone"` **[I]**                                          |
 
 ### A4. Packaging, native dependencies and Node versions
 
 **Bundler** **[V]**
+
 - `vp pack` (tsdown) with config in `apps/server/vite.config.ts:94-176`: minified, ASCII output, sourcemaps, entries `src/bin.ts` and `src/claude-history-worker.ts`.
 - Runtime externals (not bundled, must be in a `node_modules` next to `dist`) are listed in `scripts/lib/cli-external-packages.ts:1-30`: `@cursor/sdk`, `playwright-core`, `node-pty`, `ffi-rs`, `@yuuang/*`, `@ff-labs/*` (fff native), `transcribe-cpp`, `@transcribe-cpp/*`, `koffi`, `@koromix/*`, `@breezystack/lamejs`, `speech-rule-engine` (+ `@xmldom/xmldom`, `commander`, `wicked-good-xpath`), `@napi-rs/keyring`, `@clerk/electron-passkeys`, `node-gyp-build`, `node-addon-api`, `bufferutil`, `utf-8-validate`, plus Cursor's runtime dependencies.
 - SQLite is the built-in `node:sqlite` (no native addon). **[V]**
 
 **Self-contained runtime archive (recommended payload for a .vsix)** **[V]**
+
 - `scripts/build-cli-archive.ts --platform <mac|linux|win> --arch <x64|arm64> --version <v> [--resource-monitor-dir …] --output-dir release-cli`.
 - Produces `t3-<version>-<platform>-<arch>.tar.gz` (`.zip` on Windows; lines 93-104) containing:
   - A Node SEA executable built with `vp pack` in `T3CODE_PACK_EXE` mode (`apps/server/scripts/cli.ts build-exe`; native builds need Node `26.14.0`).
@@ -201,6 +215,7 @@ Legend: **[V]** = verified by reading the code or docs at the cited `file:line`.
 - CI usage: `.github/workflows/release-desktop.yml:470-500` (also `scripts/smoke-cli-archive.ts`).
 
 **Implications for a .vsix** **[I]**
+
 - Native externals are per OS, arch and libc, so publish **platform-specific VSIXs** (`vsce package --target linux-x64|linux-arm64|darwin-x64|darwin-arm64|win32-x64|win32-arm64`). The archive's staging step already resolves per-target packages.
 - Trim the size: on an Antigravity-only fork, `@cursor/sdk`, `transcribe-cpp`, speech assets and possibly `playwright-core` can be pruned. Each is loaded lazily from feature code, so verify each removal doesn't break startup.
 - **Runtime choice:**
@@ -215,6 +230,7 @@ Legend: **[V]** = verified by reading the code or docs at the cited `file:line`.
 #### Architecture 1 (recommended): server as a child of the extension host + webview containing an iframe to the server origin, using bearer auth
 
 **Extension host (`apps/vscode/src/extension.ts`, new package):**
+
 1. `baseDir = context.globalStorageUri.fsPath + "/t3"`. Seed `<baseDir>/userdata/settings.json` on first run (B4). Generate a random 32+ byte bootstrap token and pick a free port.
 2. `spawn(process.execPath, [<ext>/server/dist/bin.mjs, "--bootstrap-fd", "3"], { env: {...process.env, ELECTRON_RUN_AS_NODE:"1", T3CODE_TELEMETRY_ENABLED:"false", DO_NOT_TRACK:"1", NODE_USE_ENV_PROXY:"1"? }, stdio: ["ignore","pipe","pipe","pipe"] })`.
    - Write `JSON.stringify({mode:"desktop", noBrowser:true, port, host:"127.0.0.1", t3Home: baseDir, desktopBootstrapToken, tailscaleServeEnabled:false, tailscaleServePort:443})+"\n"` to `child.stdio[3]`.
@@ -226,6 +242,7 @@ Legend: **[V]** = verified by reading the code or docs at the cited `file:line`.
 5. Bridge: the outer webview script relays iframe ↔ extension messages for `openExternal`, `pickFolder`, "open file at line" and notifications.
 
 **Required fork patches (small, isolated):**
+
 - **Server, `apps/server/src/http.ts:884-888` (`SPA_FRAME_HEADERS`):** behind an env flag (e.g. `T3CODE_FRAME_ANCESTORS="vscode-webview: vscode-file:"`), send `frame-ancestors <flag value>` and drop `X-Frame-Options`. Keep `'none'` as the default to preserve clickjacking protection.
 - **Web, `apps/web/src/environments/primary/desktopAuth.ts`:** `readDesktopPrimaryBearerToken()` returns an "embedded host" token (received by postMessage from `window.parent`, with an origin check that the parent is `vscode-webview://`) when `window.desktopBridge` is undefined.
 - **Web, `apps/web/src/environments/primary/httpLayer.ts:8-18`:** `isSameOriginBrowserPrimary()` returns false in embedded mode, so requests use the bearer token instead of cookies. This avoids the SameSite=Lax iframe cookie problem.
@@ -234,11 +251,13 @@ Legend: **[V]** = verified by reading the code or docs at the cited `file:line`.
 - Optional: add `vscode-webview:` to the trusted browser origins (`apps/server/src/auth/EnvironmentAuth.ts:909-913`). This is only needed if you keep cookies.
 
 **Pros:**
+
 - The SPA runs on its normal http origin, so absolute `/assets/*` paths, Web Workers (`new Worker(new URL(...))` in `apps/web/src/components/files/*`, `DiffWorkerPoolProvider`), browser history routing, the service and WebSocket paths all work unchanged.
 - Remote-ready through `asExternalUri`.
 - The patch surface is about 5 files.
 
 **Cons / blockers:**
+
 - Requires the frame-header patch (otherwise the iframe is blank).
 - Without the bearer patch, cookies fail in a cross-site iframe **[I, Chromium SameSite rules]**.
 - Clipboard, microphone and notifications need `allow=` attributes and bridging.
@@ -252,6 +271,7 @@ Legend: **[V]** = verified by reading the code or docs at the cited `file:line`.
 Load `dist/client/index.html` into the webview, rewriting asset URLs with `asWebviewUri`, and inject `window.__T3_EMBED__ = {httpBaseUrl, wsBaseUrl, bearerToken}`.
 
 **Patches needed:**
+
 - `target.ts` must accept the injected target, because a `vscode-webview:` origin otherwise throws.
 - The bearer patch as above.
 - Hash routing must be forced without `desktopBridge` (`appInit.tsx:269`).
@@ -273,6 +293,7 @@ The extension spawns `t3 serve --base-dir <isolated> --port <p> --host 127.0.0.1
 ### B1. Inventory
 
 Server (`apps/server/src`) **[V]**
+
 - `provider/Drivers/AntigravityDriver.ts` (1305 lines): `ProviderDriver` definition.
   - `driverKind: "antigravity"`, `metadata.displayName "Antigravity"`, `supportsMultipleInstances: true`, `configSchema: AntigravitySettings` (lines 385-391).
   - `create()` builds `auth` from settings (lines 414-421), merges instance environment vars (`mergeProviderInstanceEnvironment` + `withVendorCliInstallPath`, lines 423-425), and resolves profile directories.
@@ -305,6 +326,7 @@ Server (`apps/server/src`) **[V]**
 - `cli/triage.ts`: `t3 triage --agent antigravity` (needs a standalone `agy` on `PATH`).
 
 Contracts and shared **[V]**
+
 - `packages/contracts/src/settings.ts:911-999`: `ANTIGRAVITY_AUTH_METHODS` (`oauth-personal` "Google account", `oauth-business` "Gemini Enterprise", `gemini-api-key`, `agent-platform` "Agent Platform (Vertex AI)") and `AntigravitySettings`:
   - `enabled` (default false, hidden), `authMethod` (default `oauth-personal`), `apiKey` (secret), `gcpProject`, `gcpLocation`, `binaryPath`, `customModels` (hidden; the web ignores them for Antigravity, `apps/web/src/modelSelection.ts:52`).
 - `packages/contracts/src/model.ts:150, 156-178`: `ANTIGRAVITY_DEFAULT_MODEL = "antigravity-default"`, used for both the default chat and text-generation model.
@@ -312,6 +334,7 @@ Contracts and shared **[V]**
 - `packages/shared/src/vendorCliInstall.ts:18-21`: the agy install command.
 
 Web and mobile **[V, by grep]**
+
 - `apps/web/src/onboarding/welcomePage.logic.ts:47-48`: `FIRST_CLASS_AGENT_DRIVERS = ["claudeAgent","codex","antigravity"]`.
 - Settings UI: `apps/web/src/components/settings/{ProviderSettingsPanel,ProviderAuthenticationSection,ProviderSetupSection,ProviderInstanceCard,ProviderModelsSection}.tsx`.
 - Composer and picker: `chat/{ProviderModelPicker,ModelPickerContent,ChatComposer,ProviderInstanceIcon,ProviderStatusBanner}.tsx`.
@@ -348,12 +371,14 @@ Web and mobile **[V, by grep]**
 ### B3. Installation and what breaks offline
 
 Resolution order (`AntigravityInstallation.resolve`, around lines 918-944) **[V]**:
+
 1. `binaryPath` override from settings (`~` expanded).
 2. A compatible `agy` on `PATH`. It is probed with version and `acp --help`; the result is cached in `<baseDir>/tools/antigravity-local-probe.json`. Minimum version 1.5.1; 1.5.22+ recommended (`docs/user/providers-antigravity.md:17`).
 3. The managed runtime at `<baseDir>/tools/antigravity-acp/<platform>-<arch>/versions/*` + `active.json`.
 4. An incompatible `PATH` binary (offered for `agy update`). Otherwise the error "Antigravity ACP runtime is not installed…".
 
 Network use **[V]**:
+
 - **"Set up" on the Welcome page or in Settings:**
   1. Runs Google's installer `curl -fsSL https://antigravity.google/cli/install.sh | bash` (Windows: `irm https://antigravity.google/cli/install.ps1 | iex`), from `packages/shared/src/vendorCliInstall.ts:18-21` via `VendorCliInstallation.ts`.
   2. On failure, falls back to the managed runtime download.
@@ -366,6 +391,7 @@ Network use **[V]**:
 - agy's own auto-update is disabled by `AGY_CLI_DISABLE_AUTO_UPDATE=true`.
 
 **Air-gap recipe:**
+
 - Pre-install agy from an internal artifact (same file Google ships, `cli_<os>_<cpu>.tar.gz`; the executable is named `antigravity`, or `agy.exe` on Windows).
 - Set `providerInstances.antigravity.config.binaryPath` to its absolute path, or put it on `PATH`.
 - Set `enableProviderUpdateChecks: false`.
@@ -375,6 +401,7 @@ Network use **[V]**:
 ### B4. How the default provider is chosen, and how to make it Antigravity
 
 Mechanics **[V]**:
+
 - **Instance enablement:**
   - `resolveProviderInstanceEnabled` (`packages/contracts/src/settings.ts:1993-2000`) → `defaultEnabledForDriver`, using `DEFAULT_DISABLED_PROVIDER_DRIVERS = [cursor, fx, kiro, muse, pi, opencode, antigravity]` (lines 1976-1980).
   - Unconfigured default instances: only `codex` and `claudeAgent` are on (`DEFAULT_ENABLED_DEFAULT_INSTANCES`, lines 1982-1987).
@@ -392,21 +419,29 @@ Mechanics **[V]**:
 ```json
 {
   "providerInstances": {
-    "antigravity": { "driver": "antigravity", "enabled": true,
-      "config": { "enabled": true, "authMethod": "agent-platform",
-                  "gcpProject": "my-proj", "gcpLocation": "us-central1",
-                  "binaryPath": "/opt/agy/antigravity" },
-      "environment": [ { "name": "HTTPS_PROXY", "value": "http://proxy:3128" } ] },
-    "codex":       { "driver": "codex", "enabled": false },
+    "antigravity": {
+      "driver": "antigravity",
+      "enabled": true,
+      "config": {
+        "enabled": true,
+        "authMethod": "agent-platform",
+        "gcpProject": "my-proj",
+        "gcpLocation": "us-central1",
+        "binaryPath": "/opt/agy/antigravity"
+      },
+      "environment": [{ "name": "HTTPS_PROXY", "value": "http://proxy:3128" }]
+    },
+    "codex": { "driver": "codex", "enabled": false },
     "claudeAgent": { "driver": "claudeAgent", "enabled": false }
   },
-  "defaultModelSelection":        { "instanceId": "antigravity", "model": "antigravity-default" },
+  "defaultModelSelection": { "instanceId": "antigravity", "model": "antigravity-default" },
   "textGenerationModelSelection": { "instanceId": "antigravity", "model": "antigravity-default" },
   "enableProviderUpdateChecks": false
 }
 ```
 
 **Enterprise-enforced alternative:** managed policy (`docs/user/managed-policy.md`; code in `apps/server/src/policy/*`). This can **hide and disable other providers** with no code change.
+
 - `limits.providers.allowedDrivers: ["antigravity"]`. The web hides "add provider" (`ProviderSettingsPanel.tsx:586, 1170`; `ChatComposer.tsx:1119`).
 - `limits.providers.instances.antigravity: {locked:true, binaryPath, environment:[…]}`.
 - `settings.defaultModelSelection` / `providerInstances.antigravity` with `locked`.
@@ -415,6 +450,7 @@ Mechanics **[V]**:
   Caveat: the policy file location is fixed and admin-only (`/etc/t3code/policy.json`, `/Library/Application Support/T3Code/policy.json`, `C:\Program Files\T3Code\policy.json`, or MDM/registry; see `packages/shared/src/managedPolicyFile.ts:35-46`). An env override for a per-extension policy file would be a fork patch.
 
 **Code approach (fork-owned defaults, only if needed):**
+
 - Move `"antigravity"` from `DEFAULT_DISABLED_PROVIDER_DRIVERS` to the enabled set, and swap `codex`/`claudeAgent` out of `DEFAULT_ENABLED_DEFAULT_INSTANCES` (`settings.ts:1976-1984`).
 - Flip the `AntigravitySettings.enabled` default (line 929).
 - Move `AntigravityDriver` first in `BUILT_IN_DRIVERS` (`builtInDrivers.ts:31-42`).
@@ -424,45 +460,45 @@ Mechanics **[V]**:
 
 ### B5. Changes needed for GCP, Vertex AI and private-endpoint deployments
 
-| Need | Current state | What to change |
-|---|---|---|
-| Vertex AI with project and region | **Supported**: `authMethod: "agent-platform"` + `gcpProject` + `gcpLocation`, written to the profile `settings.json` (`antigravityAuthSupport.ts:145-155`). Validation is in `antigravityAuthConfigIssue` (124-140). **[V]** | Nothing. Seed settings or policy. |
-| ADC via the gcloud well-known file | Works if agy reads `~/.config/gcloud/application_default_credentials.json` (or `%APPDATA%\gcloud\…`) **[I]**. `HOME` and `CLOUDSDK_CONFIG` are not stripped **[V]**. On GCE/GKE, the metadata server works without env vars **[I]**. | Nothing, or set `CLOUDSDK_CONFIG` in the instance `environment`. |
-| Service-account JSON via `GOOGLE_APPLICATION_CREDENTIALS` | **Blocked**: stripped by `removedEnvironmentKeys` (`antigravityAuthSupport.ts:65`), even from instance env. **[V]** | Patch: keep `GOOGLE_APPLICATION_CREDENTIALS` when `authMethod === "agent-platform"` and no API key is set. The cleaner option is a new `AntigravitySettings.credentialsFile` field (contracts `settings.ts:926-998` + the `order` array) that `antigravityEnvironment()` passes through. Update `antigravityAuthConfigIssue` too. About 20 lines. |
-| Custom base URL / Private Service Connect / restricted VIP | No T3 setting. Endpoints are chosen inside agy. **Unknown** whether agy honours `GOOGLE_VERTEX_BASE_URL`, `GOOGLE_GEMINI_BASE_URL` or similar (Gemini CLI conventions) **[I, open question]**. | **Least-invasive option: DNS.** Use Private Google Access / PSC so `*.googleapis.com` (`{region}-aiplatform.googleapis.com`, `oauth2.googleapis.com`, `sts.googleapis.com`) resolves to private IPs. No code change **[I]**. If agy supports a base-URL env var, pass it via instance `environment`, after checking it isn't in `removedEnvironmentKeys`. |
-| Custom model list | Models come from agy's session; `customModels` is hidden and ignored for Antigravity (`modelSelection.ts:52`; `docs/user/composer.md:61`). **[V]** | Accept agy's list. Optionally edit `model-manifest.json` → `providers.antigravity` for display names and defaults, and **bump `updatedAt`** (`docs/internals/03_providers.md`, Model manifest section). |
-| Custom CA | agy: `SSL_CERT_FILE`/`SSL_CERT_DIR`, honoured and passed through. T3 auto-sets the system bundle on Linux only (`resolveAntigravityCaBundle`). T3 server (Node): `NODE_EXTRA_CA_CERTS` or `--use-system-ca` **[V for pass-through; I for agy honouring them]**. | Set `SSL_CERT_FILE` (and maybe `REQUESTS_CA_BUNDLE`) in the instance `environment` or the server env. Set `NODE_EXTRA_CA_CERTS` in the env the extension gives the server. |
-| HTTP proxy | agy: `HTTPS_PROXY`/`NO_PROXY` pass through **[V]**. T3 server: `outboundHttp.ts:15-41` preserves the `EnvHttpProxyAgent` installed by `NODE_USE_ENV_PROXY=1` / `--use-env-proxy` **[V]**. | Set `NODE_USE_ENV_PROXY=1` + `HTTPS_PROXY` / `NO_PROXY=127.0.0.1,localhost` in the server env. |
-| Truly internal non-Vertex models (OpenAI-compatible gateways) | Not possible through Antigravity. | Alternatives: the OpenCode, Pi or ACP-registry drivers (custom endpoints), or a custom "OpenAI-compatible" text generator with `baseUrl` (`apps/web/src/textGenerators.ts:30-60`; `TextGeneratorConfig.baseUrl`, `settings.ts:1035-1038`) for titles and commit messages. |
+| Need                                                          | Current state                                                                                                                                                                                                                                                   | What to change                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vertex AI with project and region                             | **Supported**: `authMethod: "agent-platform"` + `gcpProject` + `gcpLocation`, written to the profile `settings.json` (`antigravityAuthSupport.ts:145-155`). Validation is in `antigravityAuthConfigIssue` (124-140). **[V]**                                    | Nothing. Seed settings or policy.                                                                                                                                                                                                                                                                                                                         |
+| ADC via the gcloud well-known file                            | Works if agy reads `~/.config/gcloud/application_default_credentials.json` (or `%APPDATA%\gcloud\…`) **[I]**. `HOME` and `CLOUDSDK_CONFIG` are not stripped **[V]**. On GCE/GKE, the metadata server works without env vars **[I]**.                            | Nothing, or set `CLOUDSDK_CONFIG` in the instance `environment`.                                                                                                                                                                                                                                                                                          |
+| Service-account JSON via `GOOGLE_APPLICATION_CREDENTIALS`     | **Blocked**: stripped by `removedEnvironmentKeys` (`antigravityAuthSupport.ts:65`), even from instance env. **[V]**                                                                                                                                             | Patch: keep `GOOGLE_APPLICATION_CREDENTIALS` when `authMethod === "agent-platform"` and no API key is set. The cleaner option is a new `AntigravitySettings.credentialsFile` field (contracts `settings.ts:926-998` + the `order` array) that `antigravityEnvironment()` passes through. Update `antigravityAuthConfigIssue` too. About 20 lines.         |
+| Custom base URL / Private Service Connect / restricted VIP    | No T3 setting. Endpoints are chosen inside agy. **Unknown** whether agy honours `GOOGLE_VERTEX_BASE_URL`, `GOOGLE_GEMINI_BASE_URL` or similar (Gemini CLI conventions) **[I, open question]**.                                                                  | **Least-invasive option: DNS.** Use Private Google Access / PSC so `*.googleapis.com` (`{region}-aiplatform.googleapis.com`, `oauth2.googleapis.com`, `sts.googleapis.com`) resolves to private IPs. No code change **[I]**. If agy supports a base-URL env var, pass it via instance `environment`, after checking it isn't in `removedEnvironmentKeys`. |
+| Custom model list                                             | Models come from agy's session; `customModels` is hidden and ignored for Antigravity (`modelSelection.ts:52`; `docs/user/composer.md:61`). **[V]**                                                                                                              | Accept agy's list. Optionally edit `model-manifest.json` → `providers.antigravity` for display names and defaults, and **bump `updatedAt`** (`docs/internals/03_providers.md`, Model manifest section).                                                                                                                                                   |
+| Custom CA                                                     | agy: `SSL_CERT_FILE`/`SSL_CERT_DIR`, honoured and passed through. T3 auto-sets the system bundle on Linux only (`resolveAntigravityCaBundle`). T3 server (Node): `NODE_EXTRA_CA_CERTS` or `--use-system-ca` **[V for pass-through; I for agy honouring them]**. | Set `SSL_CERT_FILE` (and maybe `REQUESTS_CA_BUNDLE`) in the instance `environment` or the server env. Set `NODE_EXTRA_CA_CERTS` in the env the extension gives the server.                                                                                                                                                                                |
+| HTTP proxy                                                    | agy: `HTTPS_PROXY`/`NO_PROXY` pass through **[V]**. T3 server: `outboundHttp.ts:15-41` preserves the `EnvHttpProxyAgent` installed by `NODE_USE_ENV_PROXY=1` / `--use-env-proxy` **[V]**.                                                                       | Set `NODE_USE_ENV_PROXY=1` + `HTTPS_PROXY` / `NO_PROXY=127.0.0.1,localhost` in the server env.                                                                                                                                                                                                                                                            |
+| Truly internal non-Vertex models (OpenAI-compatible gateways) | Not possible through Antigravity.                                                                                                                                                                                                                               | Alternatives: the OpenCode, Pi or ACP-registry drivers (custom endpoints), or a custom "OpenAI-compatible" text generator with `baseUrl` (`apps/web/src/textGenerators.ts:30-60`; `TextGeneratorConfig.baseUrl`, `settings.ts:1035-1038`) for titles and commit messages.                                                                                 |
 
 ---
 
 ## C. Air-gap blockers: every outbound dependency found (non-test code)
 
-| # | What | Where | Trigger | Disable / mitigate |
-|---|---|---|---|---|
-| 1 | Product analytics → `https://ingest.t3.codes` (PostHog-style key `phc_…`) | `apps/server/src/telemetry/AnalyticsService.ts:71-82` | Always, while enabled | `T3CODE_TELEMETRY_ENABLED=false`, or `DO_NOT_TRACK=1` (`packages/shared/src/otelEnvironment.ts:345-347`), or policy `limits.telemetry:false`. Can be redirected with `T3CODE_TELEMETRY_HOST`. **[V]** |
-| 2 | Relay / T3 Connect (`relay.t3.codes`, Clerk, Cloudflare `cloudflared` downloads from GitHub) | `apps/server/src/cloud/publicConfig.ts:54-130`, `CloudLink.ts:302`; `packages/shared/src/relayClient.ts:107-133`; web Clerk | Only when built with `.env` or `T3CODE_RELAY_URL` | Build without `.env` (no build-time relay URL or Clerk key). Policy `limits.connect:false`. Don't set `T3CODE_RELAY_URL`. **[V]** |
-| 3 | Relay tracing → Axiom | `publicConfig.ts:85-101` | Needs build- or run-time OTLP config | Absent without `.env`. `T3CODE_OTEL_SDK_DISABLED` / `OTEL_SDK_DISABLED`. **[V]** |
-| 4 | Model manifest → `raw.githubusercontent.com/pingdotgg/t3code/main/apps/server/src/provider/model-manifest.json` | `apps/server/src/provider/ModelManifest.ts:28-29, 240-276` | Hourly, background | `enableProviderUpdateChecks:false` (line 254). The bundled manifest still works offline. **[V]** |
-| 5 | Antigravity CLI manifest (Cloud Run) + download (GCS) | `antigravityCliRelease.ts:3-4, 43`; `AntigravityInstallation.ts:1495-1560, 1180-1320` | Update check hourly; download on Install | `enableProviderUpdateChecks:false`; pre-install agy; set `binaryPath`. **[V]** |
-| 6 | Vendor install scripts (`antigravity.google/cli/install.sh`, `claude.ai/install.sh`, `chatgpt.com/codex/install.sh`) | `packages/shared/src/vendorCliInstall.ts:5-21` | Only when "Set up" / Install is clicked | Don't click it. Hide it with policy (lock `binaryPath`). **[V]** |
-| 7 | Other provider updaters/installers: Codex (npm registry, GitHub releases, `releases.openai.com`), Claude (`downloads.claude.ai`), fx (`releases.fx.sh`), Muse (`api.meta.ai`), npm `/latest` for ACP packages | `CodexInstallation.ts:44-117`, `Drivers/CodexDriver.ts:120`, `Drivers/ClaudeMaintenance.ts:21`, `packages/provider-fx/src/server/maintenance.ts:19`, `packages/provider-muse/src/server/maintenance.ts:104`, `packages/provider-core/src/server/maintenanceResolver.ts:1518` | Only for enabled instances | Disable those instances / `allowedDrivers:["antigravity"]`; `enableProviderUpdateChecks:false`. **[V]** |
-| 8 | ACP Registry index → `cdn.agentclientprotocol.com/registry/v1/latest/registry.json` | `packages/provider-acp-registry/src/server/AcpRegistrySupport.ts:53, 960-975` | When the registry catalog is listed ("Add more agents"); cached | Leave `acpRegistry` out of `allowedDrivers`. Fails gracefully. **[V for code; I for trigger]** |
-| 9 | npm release check for `t3` (npm CLI, or `registry.npmjs.org/t3/<spec>`) | `apps/server/src/cloud/npmRelease.ts:62-90`; client polls every 5 min while mounted (`packages/client-runtime/src/state/server.ts:2109-2114`, `apps/web/src/state/npmRelease.ts`) | Update UI | Policy `limits.updates.mode:"off"` (`managedUpdatesDenial`, `packages/contracts/src/managedPolicy.ts:260-264`) **[I: confirm it gates this call]**. Or patch the call out in the fork. Failures show a soft error. |
-| 10 | Server self-update / CLI release (GitHub releases, `api.github.com`) | `packages/shared/src/cliRelease.ts:7-136`; `apps/server/src/cloud/selfUpdate.ts:149`; `cli/update.ts` | Only when the user runs `t3 update` or a background-service update | Not used by an extension-spawned server. Policy `updates.mode:"off"` / `feedUrl` mirror. **[V]** |
-| 11 | LiteLLM price table (`raw.githubusercontent.com/BerriAI/...`, `api.github.com/...`) | `apps/server/src/usage/UsageService.ts:85-88, 556-560` | Usage page; 24 h TTL; failures → null | Fails gracefully (costs show as unknown). **[V]** |
-| 12 | Headless preview browser download (`storage.googleapis.com/chrome-for-testing-public/...`) | `apps/server/src/preview/PreviewBrowser.ts:78-90` | First use of the preview/browser panel in non-Electron clients | Avoid the feature, or pre-stage the browser **[I: find the cache path]**. |
-| 13 | Speech: cloud STT/TTS (OpenAI, x.ai, OpenRouter, ElevenLabs), local models (HuggingFace, GitHub `audio.cpp` releases) | `apps/server/src/speech/CloudSpeech.ts:134-539`, `LocalSpeechSynthesis.ts`, `SpeechModelStore.ts:312`, `packages/audio-cpp/src/runtime.ts:28,89` | Only when voice features are used | Don't enable voice. **[V]** |
-| 14 | Usage-limit readers for other providers (`chatgpt.com/backend-api/wham`, `api.anthropic.com/api/oauth/usage`, `cli-chat-proxy.grok.com`) | `apps/server/src/usage/cliproxyApi.ts:127-380`; `provider/claudeResetCredits.ts:15` | Only with usage access granted for those providers | Not relevant when only Antigravity is enabled. `agy usage` itself needs Google access. Deny usage access. **[V]** |
-| 15 | Codex ChatGPT auth/models (`auth.openai.com`, `api.openai.com`) | `CodexChatGptAuth.ts:38-219`, `CodexChatGptModels.ts:39` | Codex only | Disable Codex. **[V]** |
-| 16 | Source-control integrations (GitHub/GitLab/Bitbucket/Azure/Forgejo/Linear/Jira APIs) | `packages/source-control-*`, `packages/issue-tracker-*` | When the user connects them; PR sync | Use internal GitLab/Forgejo endpoints, or don't connect. **[V]** |
-| 17 | Expo / EAS device hosts (`api.expo.dev`) | `apps/server/src/device/ExpoApi.ts:26` | Device features (Labs) | Off by default (`enableDeviceSupport:false`). **[V]** |
-| 18 | Favicons via `www.google.com/s2/favicons?domain=…` and GitHub favicon CDN | `packages/shared/src/favicon.ts:18-19, 81`; used by `apps/web/src/components/{RightPanelTabs,chat/MarkdownExternalLink,chat/TimelineToolActivityIcon}.tsx` | Rendering links | Offline it just shows broken icons. A webview CSP blocks them anyway. Optional patch to return null. **[V]** |
-| 19 | Open VSX theme search (`open-vsx.org/api`) | `apps/web/src/openVsxThemes.ts:16, 283` | Only when browsing themes | Harmless. **[V]** |
-| 20 | Static outbound links (t3.codes, app stores, docs, MCP app directories) | `apps/web/src/branding.ts`, `legalLinks.ts`, `components/mcp/mcpApps.ts`, … | Click only | Harmless; optionally rebrand (TRADEMARK.md). **[V]** |
-| 21 | Antigravity's own traffic (Google OAuth, model serving, possibly its telemetry) | Inside agy | Every turn | Use `agent-platform` + ADC/API key with private Google access (B5). `AGY_CLI_DISABLE_AUTO_UPDATE=true` is already set. agy's telemetry knobs are **unknown**. **[I]** |
-| 22 | Desktop-only: electron-updater (GitHub), Clerk, crash/telemetry fds | `apps/desktop/src/updates`, `apps/desktop/src/telemetry` | Desktop app | Not shipped in a VS Code extension. **[V]** |
+| #   | What                                                                                                                                                                                                          | Where                                                                                                                                                                                                                                                                        | Trigger                                                            | Disable / mitigate                                                                                                                                                                                                 |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Product analytics → `https://ingest.t3.codes` (PostHog-style key `phc_…`)                                                                                                                                     | `apps/server/src/telemetry/AnalyticsService.ts:71-82`                                                                                                                                                                                                                        | Always, while enabled                                              | `T3CODE_TELEMETRY_ENABLED=false`, or `DO_NOT_TRACK=1` (`packages/shared/src/otelEnvironment.ts:345-347`), or policy `limits.telemetry:false`. Can be redirected with `T3CODE_TELEMETRY_HOST`. **[V]**              |
+| 2   | Relay / T3 Connect (`relay.t3.codes`, Clerk, Cloudflare `cloudflared` downloads from GitHub)                                                                                                                  | `apps/server/src/cloud/publicConfig.ts:54-130`, `CloudLink.ts:302`; `packages/shared/src/relayClient.ts:107-133`; web Clerk                                                                                                                                                  | Only when built with `.env` or `T3CODE_RELAY_URL`                  | Build without `.env` (no build-time relay URL or Clerk key). Policy `limits.connect:false`. Don't set `T3CODE_RELAY_URL`. **[V]**                                                                                  |
+| 3   | Relay tracing → Axiom                                                                                                                                                                                         | `publicConfig.ts:85-101`                                                                                                                                                                                                                                                     | Needs build- or run-time OTLP config                               | Absent without `.env`. `T3CODE_OTEL_SDK_DISABLED` / `OTEL_SDK_DISABLED`. **[V]**                                                                                                                                   |
+| 4   | Model manifest → `raw.githubusercontent.com/pingdotgg/t3code/main/apps/server/src/provider/model-manifest.json`                                                                                               | `apps/server/src/provider/ModelManifest.ts:28-29, 240-276`                                                                                                                                                                                                                   | Hourly, background                                                 | `enableProviderUpdateChecks:false` (line 254). The bundled manifest still works offline. **[V]**                                                                                                                   |
+| 5   | Antigravity CLI manifest (Cloud Run) + download (GCS)                                                                                                                                                         | `antigravityCliRelease.ts:3-4, 43`; `AntigravityInstallation.ts:1495-1560, 1180-1320`                                                                                                                                                                                        | Update check hourly; download on Install                           | `enableProviderUpdateChecks:false`; pre-install agy; set `binaryPath`. **[V]**                                                                                                                                     |
+| 6   | Vendor install scripts (`antigravity.google/cli/install.sh`, `claude.ai/install.sh`, `chatgpt.com/codex/install.sh`)                                                                                          | `packages/shared/src/vendorCliInstall.ts:5-21`                                                                                                                                                                                                                               | Only when "Set up" / Install is clicked                            | Don't click it. Hide it with policy (lock `binaryPath`). **[V]**                                                                                                                                                   |
+| 7   | Other provider updaters/installers: Codex (npm registry, GitHub releases, `releases.openai.com`), Claude (`downloads.claude.ai`), fx (`releases.fx.sh`), Muse (`api.meta.ai`), npm `/latest` for ACP packages | `CodexInstallation.ts:44-117`, `Drivers/CodexDriver.ts:120`, `Drivers/ClaudeMaintenance.ts:21`, `packages/provider-fx/src/server/maintenance.ts:19`, `packages/provider-muse/src/server/maintenance.ts:104`, `packages/provider-core/src/server/maintenanceResolver.ts:1518` | Only for enabled instances                                         | Disable those instances / `allowedDrivers:["antigravity"]`; `enableProviderUpdateChecks:false`. **[V]**                                                                                                            |
+| 8   | ACP Registry index → `cdn.agentclientprotocol.com/registry/v1/latest/registry.json`                                                                                                                           | `packages/provider-acp-registry/src/server/AcpRegistrySupport.ts:53, 960-975`                                                                                                                                                                                                | When the registry catalog is listed ("Add more agents"); cached    | Leave `acpRegistry` out of `allowedDrivers`. Fails gracefully. **[V for code; I for trigger]**                                                                                                                     |
+| 9   | npm release check for `t3` (npm CLI, or `registry.npmjs.org/t3/<spec>`)                                                                                                                                       | `apps/server/src/cloud/npmRelease.ts:62-90`; client polls every 5 min while mounted (`packages/client-runtime/src/state/server.ts:2109-2114`, `apps/web/src/state/npmRelease.ts`)                                                                                            | Update UI                                                          | Policy `limits.updates.mode:"off"` (`managedUpdatesDenial`, `packages/contracts/src/managedPolicy.ts:260-264`) **[I: confirm it gates this call]**. Or patch the call out in the fork. Failures show a soft error. |
+| 10  | Server self-update / CLI release (GitHub releases, `api.github.com`)                                                                                                                                          | `packages/shared/src/cliRelease.ts:7-136`; `apps/server/src/cloud/selfUpdate.ts:149`; `cli/update.ts`                                                                                                                                                                        | Only when the user runs `t3 update` or a background-service update | Not used by an extension-spawned server. Policy `updates.mode:"off"` / `feedUrl` mirror. **[V]**                                                                                                                   |
+| 11  | LiteLLM price table (`raw.githubusercontent.com/BerriAI/...`, `api.github.com/...`)                                                                                                                           | `apps/server/src/usage/UsageService.ts:85-88, 556-560`                                                                                                                                                                                                                       | Usage page; 24 h TTL; failures → null                              | Fails gracefully (costs show as unknown). **[V]**                                                                                                                                                                  |
+| 12  | Headless preview browser download (`storage.googleapis.com/chrome-for-testing-public/...`)                                                                                                                    | `apps/server/src/preview/PreviewBrowser.ts:78-90`                                                                                                                                                                                                                            | First use of the preview/browser panel in non-Electron clients     | Avoid the feature, or pre-stage the browser **[I: find the cache path]**.                                                                                                                                          |
+| 13  | Speech: cloud STT/TTS (OpenAI, x.ai, OpenRouter, ElevenLabs), local models (HuggingFace, GitHub `audio.cpp` releases)                                                                                         | `apps/server/src/speech/CloudSpeech.ts:134-539`, `LocalSpeechSynthesis.ts`, `SpeechModelStore.ts:312`, `packages/audio-cpp/src/runtime.ts:28,89`                                                                                                                             | Only when voice features are used                                  | Don't enable voice. **[V]**                                                                                                                                                                                        |
+| 14  | Usage-limit readers for other providers (`chatgpt.com/backend-api/wham`, `api.anthropic.com/api/oauth/usage`, `cli-chat-proxy.grok.com`)                                                                      | `apps/server/src/usage/cliproxyApi.ts:127-380`; `provider/claudeResetCredits.ts:15`                                                                                                                                                                                          | Only with usage access granted for those providers                 | Not relevant when only Antigravity is enabled. `agy usage` itself needs Google access. Deny usage access. **[V]**                                                                                                  |
+| 15  | Codex ChatGPT auth/models (`auth.openai.com`, `api.openai.com`)                                                                                                                                               | `CodexChatGptAuth.ts:38-219`, `CodexChatGptModels.ts:39`                                                                                                                                                                                                                     | Codex only                                                         | Disable Codex. **[V]**                                                                                                                                                                                             |
+| 16  | Source-control integrations (GitHub/GitLab/Bitbucket/Azure/Forgejo/Linear/Jira APIs)                                                                                                                          | `packages/source-control-*`, `packages/issue-tracker-*`                                                                                                                                                                                                                      | When the user connects them; PR sync                               | Use internal GitLab/Forgejo endpoints, or don't connect. **[V]**                                                                                                                                                   |
+| 17  | Expo / EAS device hosts (`api.expo.dev`)                                                                                                                                                                      | `apps/server/src/device/ExpoApi.ts:26`                                                                                                                                                                                                                                       | Device features (Labs)                                             | Off by default (`enableDeviceSupport:false`). **[V]**                                                                                                                                                              |
+| 18  | Favicons via `www.google.com/s2/favicons?domain=…` and GitHub favicon CDN                                                                                                                                     | `packages/shared/src/favicon.ts:18-19, 81`; used by `apps/web/src/components/{RightPanelTabs,chat/MarkdownExternalLink,chat/TimelineToolActivityIcon}.tsx`                                                                                                                   | Rendering links                                                    | Offline it just shows broken icons. A webview CSP blocks them anyway. Optional patch to return null. **[V]**                                                                                                       |
+| 19  | Open VSX theme search (`open-vsx.org/api`)                                                                                                                                                                    | `apps/web/src/openVsxThemes.ts:16, 283`                                                                                                                                                                                                                                      | Only when browsing themes                                          | Harmless. **[V]**                                                                                                                                                                                                  |
+| 20  | Static outbound links (t3.codes, app stores, docs, MCP app directories)                                                                                                                                       | `apps/web/src/branding.ts`, `legalLinks.ts`, `components/mcp/mcpApps.ts`, …                                                                                                                                                                                                  | Click only                                                         | Harmless; optionally rebrand (TRADEMARK.md). **[V]**                                                                                                                                                               |
+| 21  | Antigravity's own traffic (Google OAuth, model serving, possibly its telemetry)                                                                                                                               | Inside agy                                                                                                                                                                                                                                                                   | Every turn                                                         | Use `agent-platform` + ADC/API key with private Google access (B5). `AGY_CLI_DISABLE_AUTO_UPDATE=true` is already set. agy's telemetry knobs are **unknown**. **[I]**                                              |
+| 22  | Desktop-only: electron-updater (GitHub), Clerk, crash/telemetry fds                                                                                                                                           | `apps/desktop/src/updates`, `apps/desktop/src/telemetry`                                                                                                                                                                                                                     | Desktop app                                                        | Not shipped in a VS Code extension. **[V]**                                                                                                                                                                        |
 
 There is no Sentry or PostHog SDK in the server, web or desktop. "Sentry" grep hits are false positives in words like `isEntrypoint`. **[V]**
 
