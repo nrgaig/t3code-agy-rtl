@@ -979,7 +979,9 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
       canRemove = Option.isNone(remaining) || remaining.value.length > 0;
     }
     yield* SubscriptionRef.update(state, (current) => ({ ...current, canRemove }));
-    if (yield* reuseLocal()) return;
+    // Air-gapped: boot runs and downloads no Codex. `resolve` finds it once an instance needs it.
+    const offline = environment.T3CODE_AIRGAP === "1";
+    if (!offline && (yield* reuseLocal())) return;
     if (!(yield* fs.exists(activePath))) return;
     const active = yield* readRecord(activePath, ActiveRelease);
     const installed = yield* completedRelease(active.version);
@@ -996,7 +998,7 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
         }) satisfies ProviderInstallState,
     );
     // A supported older runtime still resolves, so a raised pin needs its own update.
-    if (asset && compareSemverVersions(installed.version, asset.version) < 0)
+    if (!offline && asset && compareSemverVersions(installed.version, asset.version) < 0)
       yield* start.pipe(Effect.ignore);
   }).pipe(
     Effect.catch(() =>

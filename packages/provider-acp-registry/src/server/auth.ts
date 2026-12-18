@@ -245,7 +245,12 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
         cwd: options.cwd,
         cols: 80,
         rows: 24,
-        env: { ...options.environment, ...resolved.spawn.env, ...method.env },
+        env: {
+          // `resolve` removed the VS Code extension's variables; do not bring them back.
+          ...(options.environment.T3CODE_HOST_ENV_RESTORE ? {} : options.environment),
+          ...resolved.spawn.env,
+          ...method.env,
+        },
       })
       .pipe(
         Effect.mapError((cause) =>

@@ -218,13 +218,20 @@ export const failEnvironmentInternal =
     });
   });
 
+// In an embedding host's frame the cookie is cross-site; with no Expires it stays in memory.
+const embedded = Boolean(process.env.T3CODE_EMBED_FRAME_ANCESTORS);
+
 // Plaintext LAN servers still need the cookie; TLS arrives through a proxy that sets X-Forwarded-Proto.
 const sessionCookieOptions = (request: HttpServerRequest.HttpServerRequest) => ({
   httpOnly: true,
   path: "/",
-  sameSite: "lax" as const,
-  secure: Option.exists(requestUrl(request), (url) => url.protocol === "https:"),
+  sameSite: embedded ? ("none" as const) : ("lax" as const),
+  secure: embedded || Option.exists(requestUrl(request), (url) => url.protocol === "https:"),
+  partitioned: embedded,
 });
+
+const sessionCookieExpiry = (expiresAt: DateTime.DateTime) =>
+  embedded ? {} : { expires: DateTime.toDate(expiresAt) };
 
 const appendSessionCookie = (
   request: HttpServerRequest.HttpServerRequest,
@@ -235,7 +242,7 @@ const appendSessionCookie = (
   Effect.fromResult(
     Cookies.set(Cookies.empty, cookieName, token, {
       ...sessionCookieOptions(request),
-      expires: DateTime.toDate(expiresAt),
+      ...sessionCookieExpiry(expiresAt),
     }),
   ).pipe(
     Effect.catch(() => failEnvironmentInternal("browser_session_cookie_failed")),
@@ -354,7 +361,7 @@ export const layer = HttpApiBuilder.group(
             const selectedCookie = yield* Effect.fromResult(
               Cookies.set(Cookies.empty, cookieName, result.sessionToken, {
                 ...sessionCookieOptions(request),
-                expires: DateTime.toDate(result.response.expiresAt),
+                ...sessionCookieExpiry(result.response.expiresAt),
               }),
             ).pipe(Effect.catch(() => failEnvironmentInternal("browser_session_cookie_failed")));
             const sessionCookies = result.expireNormalCookie

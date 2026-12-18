@@ -163,6 +163,7 @@ export const makePreviewBrowser = Effect.fn("PreviewBrowser.make")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const http = yield* HttpClient.HttpClient;
+  const offline = (yield* HostProcess.Environment).T3CODE_AIRGAP === "1";
   // Installs belong to the service, so they finish even when no caller is still waiting.
   const serviceScope = yield* Effect.scope;
   const platform = yield* HostProcess.Platform;
@@ -196,6 +197,11 @@ export const makePreviewBrowser = Effect.fn("PreviewBrowser.make")(function* (
 
   const download = Effect.fn("PreviewBrowser.download")(
     function* (release: PreviewBrowserRelease, archivePath: string) {
+      if (offline) {
+        return yield* new PreviewBrowserInstallError({
+          detail: "Downloading it is not available offline.",
+        });
+      }
       const response = yield* http
         .execute(HttpClientRequest.get(release.url))
         .pipe(Effect.flatMap(HttpClientResponse.filterStatusOk));

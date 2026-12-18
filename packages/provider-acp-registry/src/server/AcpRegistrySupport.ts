@@ -340,6 +340,28 @@ function withPreferredPath(
   };
 }
 
+const decodeHostEnvironmentRestore = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.NullOr(Schema.String))),
+);
+
+// The VS Code extension records what its host had for each variable it set or removed, so local
+// agents do not get them. A value the provider instance overrides is the user's own and stays.
+function restoreHostEnvironment(
+  environment: NodeJS.ProcessEnv,
+  serverEnvironment: NodeJS.ProcessEnv,
+): NodeJS.ProcessEnv {
+  if (environment.T3CODE_HOST_ENV_RESTORE === undefined) return environment;
+  const restored = { ...environment };
+  const originals = decodeHostEnvironmentRestore(environment.T3CODE_HOST_ENV_RESTORE);
+  for (const [name, value] of Object.entries(Option.getOrElse(originals, () => ({})))) {
+    if (environment[name] !== serverEnvironment[name]) continue;
+    if (value === null) delete restored[name];
+    else restored[name] = value;
+  }
+  delete restored.T3CODE_HOST_ENV_RESTORE;
+  return restored;
+}
+
 export const acpRegistryManagedBinaryDirectories = Effect.fn("acpRegistryManagedBinaryDirectories")(
   function* (input: {
     readonly cacheDir: string;
@@ -958,6 +980,12 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
     );
 
   const fetchRegistry = Effect.fn("AcpRegistryCatalog.fetchRegistry")(function* () {
+    if (hostEnvironment.T3CODE_AIRGAP === "1") {
+      return yield* new AcpRegistryError({
+        reason: "registry_unavailable",
+        detail: "The ACP Registry is not available offline.",
+      });
+    }
     yield* assertHttpsUrl(registryUrl, "ACP Registry index URL must use HTTPS.");
     const response = yield* httpClient.execute(HttpClientRequest.get(registryUrl)).pipe(
       Effect.flatMap(HttpClientResponse.filterStatusOk),
@@ -2274,7 +2302,7 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
             detail: "Local ACP provider requires an executable.",
           });
         }
-        const env = environment ?? hostEnvironment;
+        const env = restoreHostEnvironment(environment ?? hostEnvironment, hostEnvironment);
         const command = yield* resolveExecutable(executable, env);
         if (command === undefined) {
           return yield* new AcpRegistryError({

@@ -586,6 +586,7 @@ export const make = Effect.gen(function* () {
 
   const ensureRates = Effect.fn("UsageService.ensureRates")(function* (force: boolean) {
     yield* loadSavedRates;
+    if (hostEnvironment.T3CODE_AIRGAP === "1") return;
     const now = yield* Clock.currentTimeMillis;
     const maxAgeMs = force ? RATES_REFRESH_FLOOR_MS : RATES_TTL_MS;
     if (ratesFetchedAtMs !== null && now - ratesFetchedAtMs < maxAgeMs) return;

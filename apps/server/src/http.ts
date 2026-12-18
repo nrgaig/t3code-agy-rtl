@@ -905,9 +905,11 @@ const streamStaticFile = (file: FileSystem.File, size: bigint) =>
   );
 
 // The app can approve agents and start threads in one click, so no other site may frame it.
+// A host that embeds the app names its own origins; X-Frame-Options cannot express them.
+const embedFrameAncestors = process.env.T3CODE_EMBED_FRAME_ANCESTORS;
 const SPA_FRAME_HEADERS = {
-  "Content-Security-Policy": "frame-ancestors 'none'",
-  "X-Frame-Options": "DENY",
+  "Content-Security-Policy": `frame-ancestors ${embedFrameAncestors || "'none'"}`,
+  ...(embedFrameAncestors ? {} : { "X-Frame-Options": "DENY" }),
 };
 
 const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
