@@ -123,7 +123,7 @@ async function selectAntigravity(page: Page, origin: string) {
 function checkInvocations(invocations: Invocation[], host: Record<string, string>) {
   NodeAssert.ok(invocations.length > 0, "agy was never started");
   for (const { argv, env } of invocations) {
-    NodeAssert.deepEqual(argv, ["acp"]);
+    NodeAssert.deepEqual(argv, ["acp", "--process-per-session", "--disable-telemetry"]);
     const names = new Set([...Object.keys(env), ...Object.keys(host)]);
     const changed = [...names].filter(
       (name) => !RESIDUE.has(name) && !UPSTREAM.has(name) && env[name] !== host[name],

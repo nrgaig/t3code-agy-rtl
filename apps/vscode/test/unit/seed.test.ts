@@ -29,7 +29,11 @@ describe("seedSettings", () => {
     expect(instances.get("antigravity")).toMatchObject({
       driver: "acpRegistry",
       enabled: true,
-      config: { source: "local", commandPath: "agy", commandArgs: ["acp"] },
+      config: {
+        source: "local",
+        commandPath: "agy",
+        commandArgs: ["acp", "--process-per-session", "--disable-telemetry"],
+      },
     });
     expect(instances.get("codex")?.enabled).toBe(false);
     expect(instances.get("claudeAgent")?.enabled).toBe(false);

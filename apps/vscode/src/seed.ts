@@ -10,7 +10,11 @@ export const SEEDED_SETTINGS = {
       driver: "acpRegistry",
       displayName: "Antigravity",
       enabled: true,
-      config: { source: "local", commandPath: "agy", commandArgs: ["acp"] },
+      config: {
+        source: "local",
+        commandPath: "agy",
+        commandArgs: ["acp", "--process-per-session", "--disable-telemetry"],
+      },
     },
     codex: { driver: "codex", enabled: false },
     claudeAgent: { driver: "claudeAgent", enabled: false },

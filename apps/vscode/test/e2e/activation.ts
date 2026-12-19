@@ -136,7 +136,9 @@ try {
       );
       return found.length > 0 && found;
     });
-    for (const { argv } of invocations) NodeAssert.deepEqual(argv, ["acp"]);
+    for (const { argv } of invocations) {
+      NodeAssert.deepEqual(argv, ["acp", "--process-per-session", "--disable-telemetry"]);
+    }
     process.stdout.write(`  activation returned in ${activationMs.toFixed(1)} ms\n`);
   } catch (error) {
     process.stderr.write(output.slice(-3000));
